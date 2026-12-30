@@ -29,7 +29,10 @@ public final class SyncEngine {
     public interface History {
         boolean isDone(Item item);
 
-        void markDone(Item item, String assetId);
+        /** The asset id of an uploaded file with this fingerprint, or null if there's none. */
+        String assetWithHash(String sha1);
+
+        void markDone(Item item, String sha1, String assetId);
     }
 
     public interface Progress extends Api.Cancel {
@@ -39,6 +42,8 @@ public final class SyncEngine {
     public static final class Result {
         public int uploaded;
         public int alreadyOnServer;
+        /** Uploaded earlier under another name or date. It may have been deleted from Immich since. */
+        public int uploadedBefore;
         public int failed;
         public int waiting;
         public boolean stopped;
@@ -50,6 +55,7 @@ public final class SyncEngine {
             if (stopped) b.append("Stopped. ");
             b.append(uploaded).append(" uploaded");
             if (alreadyOnServer > 0) b.append(", ").append(alreadyOnServer).append(" already on server");
+            if (uploadedBefore > 0) b.append(", ").append(uploadedBefore).append(" uploaded before");
             if (waiting > 0) b.append(", ").append(waiting).append(" still being saved");
             if (failed > 0) b.append(", ").append(failed).append(" failed");
             if (problem != null) b.append("\n").append(problem);
@@ -91,6 +97,15 @@ public final class SyncEngine {
                 try {
                     Item actual = hash(source, item, hashes, progress);
                     if (actual == null) return stop(result);
+                    String sha1 = hashes.get(item.id);
+                    String before = history.assetWithHash(sha1);
+                    if (before != null) {
+                        history.markDone(item, sha1, before);
+                        hashes.remove(item.id);
+                        result.uploadedBefore++;
+                        done++;
+                        continue;
+                    }
                     items.put(item.id, actual);
                     listed.put(item.id, item);
                 } catch (IOException e) {
@@ -117,13 +132,14 @@ public final class SyncEngine {
                 progress.update(done, todo.size(), item.name);
                 String assetId = existing.get(entry.getKey());
                 if (assetId != null) {
-                    history.markDone(listed.get(item.id), assetId);
+                    history.markDone(listed.get(item.id), hashes.get(item.id), assetId);
                     result.alreadyOnServer++;
                     done++;
                     continue;
                 }
                 try {
-                    history.markDone(listed.get(item.id), uploadWithRetry(source, item, progress));
+                    history.markDone(listed.get(item.id), hashes.get(item.id),
+                            uploadWithRetry(source, item, progress));
                     result.uploaded++;
                     failuresInARow = 0;
                 } catch (LocalFileException e) {

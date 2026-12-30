@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.UriPermission;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.ConnectivityManager;
@@ -27,17 +28,27 @@ import java.util.List;
 public final class MainActivity extends Activity {
     private static final int PICK_FOLDER = 1;
     private static final int ASK_NOTIFICATIONS = 2;
+    private static final int REPICK_FOLDER = 3;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private LinearLayout page;
     private TextView status;
     private boolean shownRunning;
     private int shownFinished;
+    /** The listed folder being chosen again, while Android's picker is open. */
+    private Uri repicking;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         page = Ui.page(this);
+        if (state != null) repicking = state.getParcelable("repicking");
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putParcelable("repicking", repicking);
     }
 
     @Override
@@ -77,7 +88,7 @@ public final class MainActivity extends Activity {
         } else if (ready && !folders.isEmpty()) {
             Ui.button(this, top, "Sync now", v -> syncNow());
         }
-        Button server = Ui.button(this, top, ready ? "Server settings" : "Set up server",
+        Button server = Ui.button(this, top, ready ? "Settings" : "Set up server",
                 v -> startActivity(new Intent(this, SettingsActivity.class)));
         server.setEnabled(!shownRunning);
 
@@ -85,12 +96,18 @@ public final class MainActivity extends Activity {
         for (Folder f : folders) {
             LinearLayout card = Ui.card(this, page);
             Ui.title(this, card, f.name);
-            Ui.body(this, card, (f.subfolders ? "Including subfolders" : "This folder only") + "\n"
+            boolean access = hasAccess(f);
+            Ui.body(this, card, !access ? "Android needs you to choose this folder again. Tap to do it."
+                    : (f.subfolders ? "Including subfolders" : "This folder only") + "\n"
                     + (f.lastRun == 0 ? "Not synced yet"
                     : ago(f.lastRun) + ": " + f.lastResult), 4);
-            if (!shownRunning) card.setOnClickListener(v -> edit(f));
+            if (!shownRunning) card.setOnClickListener(v -> {
+                if (access) edit(f);
+                else askAgain(f);
+            });
         }
-        Ui.button(this, page, "Add folder", v -> pickFolder()).setEnabled(!shownRunning);
+        Ui.button(this, page, "Add folder", v -> pickFolder(PICK_FOLDER, DocumentsContract.buildDocumentUri(
+                "com.android.externalstorage.documents", "primary:DCIM"))).setEnabled(!shownRunning);
         if (!folders.isEmpty()) Ui.body(this, page, "Tap a folder to change or remove it.", 8);
     }
 
@@ -125,12 +142,32 @@ public final class MainActivity extends Activity {
         SyncService.start(this);
     }
 
-    private void pickFolder() {
+    private boolean hasAccess(Folder folder) {
+        for (UriPermission p : getContentResolver().getPersistedUriPermissions()) {
+            if (p.isReadPermission() && p.getUri().equals(folder.tree)) return true;
+        }
+        return false;
+    }
+
+    /** For a folder from an imported list, or one whose access Android dropped. */
+    private void askAgain(Folder folder) {
+        new AlertDialog.Builder(this).setTitle(folder.name)
+                .setMessage("Android only lets an app read folders you choose on this phone. Choose \""
+                        + folder.name + "\", or the folder that replaces it.")
+                .setPositiveButton("Choose folder", (d, w) -> {
+                    repicking = folder.tree;
+                    pickFolder(REPICK_FOLDER, DocumentsContract.buildDocumentUri(
+                            folder.tree.getAuthority(), DocumentsContract.getTreeDocumentId(folder.tree)));
+                })
+                .setNegativeButton("Cancel", null)
+                .setNeutralButton("Remove", (d, w) -> remove(folder)).show();
+    }
+
+    private void pickFolder(int request, Uri startAt) {
         Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-                .putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri(
-                        "com.android.externalstorage.documents", "primary:DCIM"));
+                .putExtra(DocumentsContract.EXTRA_INITIAL_URI, startAt);
         try {
-            startActivityForResult(pick, PICK_FOLDER);
+            startActivityForResult(pick, request);
         } catch (ActivityNotFoundException e) {
             Toast.makeText(this, "This phone has no folder picker", Toast.LENGTH_LONG).show();
         }
@@ -139,10 +176,19 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != PICK_FOLDER || result != RESULT_OK || data == null || data.getData() == null) return;
+        if ((request != PICK_FOLDER && request != REPICK_FOLDER) || result != RESULT_OK || data == null || data.getData() == null) return;
         Uri tree = data.getData();
         // Read access only, kept after a restart.
         getContentResolver().takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        if (request == REPICK_FOLDER && repicking != null) {
+            if (tree.equals(repicking)) return; // same place: having access again is all it needed
+            if (Config.replaceFolder(this, repicking, tree, nameOf(tree))) {
+                HistoryDb.get(this).move(repicking, tree);
+            } else {
+                Toast.makeText(this, "That folder is already in the list", Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
         Folder folder = new Folder(tree, nameOf(tree));
         if (Config.addFolder(this, folder)) edit(folder);
         else Toast.makeText(this, "That folder is already in the list", Toast.LENGTH_LONG).show();

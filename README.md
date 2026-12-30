@@ -6,7 +6,7 @@ server. Works on Android 8 and later. Checked against Immich v2.7.5. Not made by
 **It only adds.** It never deletes or changes anything on your phone or your server.
 
 ## Status
-- [x] **v0.1**: connect to the server, pick folders, "Sync now"
+- [x] **v0.1**: connect to the server, pick folders, "Sync now", export and import the upload list
 - [ ] **v0.2**: a schedule for each folder, Wi-Fi and charging rules, retries
 - [ ] **v0.3**: put a folder in an Immich album, activity log, problem notifications
 
@@ -25,6 +25,10 @@ If you use the official Immich app too, turn off its backup so the two don't do 
   files in Immich's trash.
 - A photo you delete in Immich is not uploaded again unless you change the server settings, or
   remove the folder and add it back.
+- The app keeps a list of what it uploaded. **Settings > Upload list** exports it to a file and
+  imports it again. Do that before you reinstall the app or change phones, so photos you deleted
+  from Immich don't come back. Enter the server and key first, then import, then choose each folder
+  again when the app asks. The file holds file names and folders, but no photos, address or key.
 - Files and folders whose names start with a dot are skipped.
 - Android doesn't let any app pick the top of the storage or the Download folder itself. Pick a
   folder inside it.
