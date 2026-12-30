@@ -29,12 +29,22 @@ public class EndToEndTest {
     private final UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
     private int shots;
 
-    @Test
-    public void setUpPickFolderAndSync() throws Exception {
+    private void launch() throws Exception {
         Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
         app.startActivity(new Intent(app, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         find(text("Set up server"));
+    }
+
+    private void backToMain() {
+        device.pressBack();
+        if (!device.wait(Until.hasObject(text("Add folder")), 3000)) device.pressBack(); // keyboard first
+    }
+
+    /** First run: everything from an empty app to an exported list. */
+    @Test
+    public void part1_setUpSyncAndExport() throws Exception {
+        launch();
         shot("start");
 
         tap("Set up server");
@@ -46,8 +56,7 @@ public class EndToEndTest {
         tap("Test and save");
         find(By.textContains("Connected to Immich 2.7.5"));
         shot("server");
-        device.pressBack();
-        if (!device.wait(Until.hasObject(text("Add folder")), 3000)) device.pressBack(); // keyboard first
+        backToMain();
 
         tap("Add folder");
         tap("FolderSyncTest");
@@ -76,6 +85,45 @@ public class EndToEndTest {
 
         sync();
         find(By.textContains("0 uploaded"));
+
+        tap("Settings");
+        tap("Export list");
+        tap("Save");
+        find(By.textContains("Exported 3 files"));
+        shot("exported");
+    }
+
+    /**
+     * After run.sh deleted photo1.jpg from the server, wiped the app and changed the files' dates,
+     * as on a new phone: importing the list must keep the deleted photo deleted.
+     */
+    @Test
+    public void part2_importOnAFreshApp() throws Exception {
+        launch();
+        tap("Set up server");
+        find(By.clazz("android.widget.EditText"));
+        type("good-key");
+        tap("Test and save");
+        find(By.textContains("Connected to Immich 2.7.5"));
+        tap("Import list");
+        find(By.text(Pattern.compile("folder-sync-list.*"))).click();
+        find(By.textContains("1 file not on the server"));
+        shot("import-question");
+        tap("Keep deleted");
+        find(By.textContains("Imported 3 files and 1 folder."));
+        backToMain();
+
+        find(By.textContains("choose this folder again"));
+        shot("imported");
+        tap("FolderSyncTest");
+        tap("Choose folder");
+        find(By.text(Pattern.compile("sub|photo1.*")));
+        tap("Use this folder");
+        tap("Allow");
+        find(By.textContains("Including subfolders"));
+        sync();
+        find(By.textContains("0 uploaded, 3 uploaded before"));
+        shot("nothing-came-back");
     }
 
     private void sync() throws Exception {
@@ -111,6 +159,7 @@ public class EndToEndTest {
 
     private void shot(String name) throws Exception {
         device.waitForIdle();
-        device.executeShellCommand("screencap -p /sdcard/e2e-shots/" + (++shots) + "-" + name + ".png");
+        device.executeShellCommand("screencap -p /sdcard/e2e-shots/"
+                + InstrumentationRegistry.getArguments().getString("part") + "-" + (++shots) + "-" + name + ".png");
     }
 }
