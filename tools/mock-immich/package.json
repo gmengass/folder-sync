@@ -1,0 +1,7 @@
+{
+  "name": "mock-immich",
+  "private": true,
+  "description": "Stand-in for the parts of Immich v2.7.5 that the app uses. For tests only.",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "express": "^5.1.0", "multer": "^2.0.2" }
+}

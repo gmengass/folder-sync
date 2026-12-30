@@ -1,0 +1,49 @@
+plugins { id 'com.android.application' }
+
+// The release workflow passes the tag, e.g. VERSION_NAME=0.1.0. Local and PR builds are "dev".
+def versionText = System.getenv('VERSION_NAME') ?: '0.0.0'
+def (major, minor, patch) = versionText.tokenize('.')*.toInteger()
+def keystorePath = System.getenv('KEYSTORE_PATH')
+
+android {
+    namespace 'io.github.gmengass.foldersync'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'io.github.gmengass.foldersync'
+        minSdk 26
+        targetSdk 34
+        versionCode major * 10000 + minor * 100 + patch + 1
+        versionName versionText
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    signingConfigs {
+        if (keystorePath) {
+            release {
+                storeFile file(keystorePath)
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias 'folder-sync'
+                keyPassword System.getenv('KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        // Installs next to the real app, so a test build never replaces it.
+        debug { applicationIdSuffix '.debug' }
+        release { if (keystorePath) signingConfig signingConfigs.release }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    // Not published on Google Play, so its target version deadline doesn't apply.
+    lint { disable 'ExpiredTargetSdkVersion', 'OldTargetApi' }
+}
+
+// The app itself has no dependencies: only the tests do.
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test.uiautomator:uiautomator:2.3.0'
+}
