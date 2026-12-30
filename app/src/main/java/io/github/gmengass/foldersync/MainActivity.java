@@ -87,12 +87,17 @@ public final class MainActivity extends Activity {
             Ui.title(this, card, f.name);
             Ui.body(this, card, (f.subfolders ? "Including subfolders" : "This folder only") + "\n"
                     + (f.lastRun == 0 ? "Not synced yet"
-                    : DateUtils.getRelativeTimeSpanString(f.lastRun, System.currentTimeMillis(),
-                            DateUtils.MINUTE_IN_MILLIS) + ": " + f.lastResult), 4);
+                    : ago(f.lastRun) + ": " + f.lastResult), 4);
             if (!shownRunning) card.setOnClickListener(v -> edit(f));
         }
         Ui.button(this, page, "Add folder", v -> pickFolder()).setEnabled(!shownRunning);
         if (!folders.isEmpty()) Ui.body(this, page, "Tap a folder to change or remove it.", 8);
+    }
+
+    private static CharSequence ago(long time) {
+        long now = System.currentTimeMillis();
+        return now - time < DateUtils.MINUTE_IN_MILLIS ? "Just now"
+                : DateUtils.getRelativeTimeSpanString(time, now, DateUtils.MINUTE_IN_MILLIS);
     }
 
     private void syncNow() {
