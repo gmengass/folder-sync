@@ -2,7 +2,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, tmp-screens]
 permissions:
   contents: read
 concurrency:
@@ -42,6 +42,10 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: tools/e2e/run.sh
+      - if: always()
+        run: |
+          sudo apt-get install -y -q webp >/dev/null 2>&1
+          for f in build/e2e/e2e-shots/*.png; do cwebp -quiet -q 45 -resize 360 0 "$f" -o x.webp; echo "SHOT $(basename $f) $(base64 -w0 x.webp)"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
