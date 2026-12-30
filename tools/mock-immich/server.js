@@ -11,6 +11,12 @@ const app = express();
 app.get('/api/server/version', (_, res) => res.json({ major: 2, minor: 7, patch: 5 }));
 app.get('/_assets', (_, res) => res.json([...assets.values()])); // for the tests
 
+app.post('/_delete/:filename', (req, res) => {
+  // for the tests: gone for good, not in the trash
+  for (const [sha1, a] of assets) if (a.filename === req.params.filename) assets.delete(sha1);
+  res.sendStatus(204);
+});
+
 app.use('/api', (req, res, next) => {
   req.permissions = KEYS[req.headers['x-api-key']];
   if (!req.permissions) return res.status(401).json({ message: 'Invalid API key', statusCode: 401 });

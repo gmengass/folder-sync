@@ -7,7 +7,7 @@ import org.json.JSONObject;
 
 /** A folder the user picked. */
 final class Folder {
-    final Uri tree;
+    Uri tree;
     String name;
     boolean subfolders;
     long lastRun;

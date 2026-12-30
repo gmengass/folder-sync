@@ -1,6 +1,7 @@
 package io.github.gmengass.foldersync;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.text.InputType;
 import android.widget.Button;
@@ -19,6 +20,7 @@ public final class SettingsActivity extends Activity {
     private EditText key;
     private Button save;
     private TextView message;
+    private ListScreen list;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -42,7 +44,15 @@ public final class SettingsActivity extends Activity {
         save = Ui.button(this, page, "Test and save", v -> test());
         message = Ui.body(this, page, "", 12);
 
+        list = new ListScreen(this, page);
+
         if (state == null) url.setText(Config.url(this));
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (result == RESULT_OK && data != null && data.getData() != null) list.onPicked(request, data.getData());
     }
 
     private EditText field(LinearLayout parent, String label, String hint, int type) {

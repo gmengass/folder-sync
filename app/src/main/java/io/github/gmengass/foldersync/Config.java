@@ -110,6 +110,19 @@ final class Config {
         save(c, list);
     }
 
+    /** Points a listed folder at a new place. False if that place is already in the list. */
+    static synchronized boolean replaceFolder(Context c, Uri from, Uri to, String name) {
+        List<Folder> list = folders(c);
+        for (Folder f : list) if (f.tree.equals(to)) return false;
+        for (Folder f : list) {
+            if (!f.tree.equals(from)) continue;
+            f.tree = to;
+            f.name = name;
+        }
+        save(c, list);
+        return true;
+    }
+
     static synchronized void removeFolder(Context c, Uri tree) {
         List<Folder> list = folders(c);
         list.removeIf(f -> f.tree.equals(tree));

@@ -22,6 +22,7 @@ public class SyncEngineTest {
     private static final class Phone implements SyncEngine.Source {
         final List<Item> items = new ArrayList<>();
         final List<String> unreadable = new ArrayList<>();
+        final Map<String, String> contents = new HashMap<>();
         int opened;
 
         void add(String name) {
@@ -33,7 +34,7 @@ public class SyncEngineTest {
         @Override public InputStream open(Item item) throws IOException {
             opened++;
             if (unreadable.contains(item.name)) throw new IOException("nope");
-            return new ByteArrayInputStream(item.id.getBytes());
+            return new ByteArrayInputStream(contents.getOrDefault(item.id, item.id).getBytes());
         }
     }
 
@@ -60,10 +61,17 @@ public class SyncEngineTest {
 
     private static final class Memory implements SyncEngine.History {
         final Map<String, String> done = new HashMap<>();
+        final Map<String, String> assets = new HashMap<>();
 
         @Override public boolean isDone(Item i) { return (i.size + "/" + i.modified).equals(done.get(i.id)); }
 
-        @Override public void markDone(Item i, String asset) { done.put(i.id, i.size + "/" + i.modified); }
+        @Override public String assetWithHash(String sha1) { return assets.get(sha1); }
+
+        @Override public void markDone(Item i, String sha1, String asset) {
+            assertEquals(40, sha1.length());
+            done.put(i.id, i.size + "/" + i.modified);
+            assets.put(sha1, asset);
+        }
     }
 
     private final Phone phone = new Phone();
@@ -99,7 +107,8 @@ public class SyncEngineTest {
     @Test public void editedFileIsUploadedAgain() {
         phone.add("a.jpg");
         sync();
-        phone.items.set(0, new Item("a.jpg", "a.jpg", 5, 2000));
+        phone.items.set(0, new Item("a.jpg", "a.jpg", 7, 2000));
+        phone.contents.put("a.jpg", "cropped");
         assertEquals(1, sync().uploaded);
     }
 
@@ -111,6 +120,20 @@ public class SyncEngineTest {
         assertEquals(1, r.alreadyOnServer);
         assertEquals(List.of("b.jpg"), server.uploads);
         assertEquals(2, memory.done.size());
+    }
+
+    @Test public void knownContentIsNotUploadedAgainEvenIfGoneFromTheServer() {
+        phone.add("a.jpg");
+        sync();
+        server.uploads.clear();
+        // As on a new phone: same content, another date. The server no longer has it.
+        phone.items.set(0, new Item("a.jpg", "a.jpg", 5, 7777));
+        SyncEngine.Result r = sync();
+        assertEquals("0 uploaded, 1 uploaded before", r.summary());
+        assertTrue(server.uploads.isEmpty());
+        phone.opened = 0;
+        sync();
+        assertEquals(0, phone.opened);
     }
 
     @Test public void unlistedSizeStillCountsAsDone() {

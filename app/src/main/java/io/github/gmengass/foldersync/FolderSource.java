@@ -50,7 +50,7 @@ final class FolderSource implements SyncEngine.Source {
                     }
                 }
             } catch (SecurityException e) {
-                throw new IOException("access was removed. Remove the folder here and add it again.", e);
+                throw new IOException("access is missing. Tap the folder to choose it again.", e);
             } catch (IllegalArgumentException | IllegalStateException e) {
                 throw new IOException("it may have been moved or deleted", e);
             }
