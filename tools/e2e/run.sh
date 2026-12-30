@@ -15,6 +15,8 @@ finish() {
 }
 trap finish EXIT
 
+# A slow emulator's own "isn't responding" pop-ups would cover the app.
+adb shell settings put global hide_error_dialogs 1
 adb uninstall "$APP" >/dev/null 2>&1 || true
 adb install app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
