@@ -32,6 +32,7 @@ public final class MainActivity extends Activity {
     private LinearLayout page;
     private TextView status;
     private boolean shownRunning;
+    private int shownFinished;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -54,7 +55,7 @@ public final class MainActivity extends Activity {
 
     /** Follows a running sync twice a second while the screen is visible. */
     private void tick() {
-        if (SyncService.running != shownRunning) build();
+        if (SyncService.running != shownRunning || SyncService.finished != shownFinished) build();
         if (shownRunning) status.setText(SyncService.status);
         handler.postDelayed(this::tick, 500);
     }
@@ -62,6 +63,7 @@ public final class MainActivity extends Activity {
     private void build() {
         page.removeAllViews();
         shownRunning = SyncService.running;
+        shownFinished = SyncService.finished;
         boolean ready = Config.isSetUp(this);
         List<Folder> folders = Config.folders(this);
 

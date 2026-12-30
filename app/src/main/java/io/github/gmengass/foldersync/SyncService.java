@@ -27,6 +27,8 @@ public final class SyncService extends Service {
     /** What the main screen shows. Written by the sync thread, read by the screen. */
     static volatile boolean running;
     static volatile String status = "";
+    /** Goes up after every sync, so the screen notices even one that ends between two looks. */
+    static volatile int finished;
     private static volatile boolean cancelled;
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -82,6 +84,7 @@ public final class SyncService extends Service {
             awake.release();
             main.post(() -> {
                 running = false;
+                finished++;
                 stopForeground(STOP_FOREGROUND_REMOVE);
                 stopSelf();
             });
